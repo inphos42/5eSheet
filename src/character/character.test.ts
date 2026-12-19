@@ -9,6 +9,7 @@ import {
   getHitDice,
   getMulticlassSpellSlots,
   getEncumbrance,
+  rollD20,
   takeRest
 } from "./character";
 
@@ -91,5 +92,16 @@ describe("character snapshot", () => {
     ];
 
     expect(getEncumbrance(character)).toEqual({ totalWeight: 13, capacity: 240 });
+  });
+
+  it("keeps both d20 rolls and chooses the higher roll with advantage", () => {
+    const roll = rollD20("advantage", () => 0);
+    expect(roll.rolls).toEqual([1, 1]);
+    expect(roll.result).toBe(1);
+
+    let call = 0;
+    const varied = rollD20("advantage", () => (++call === 1 ? 0 : 0.75));
+    expect(varied.rolls).toEqual([1, 16]);
+    expect(varied.result).toBe(16);
   });
 });

@@ -7,9 +7,11 @@ import {
   getHitDice,
   getMulticlassSpellSlots,
   getProficiencyBonus,
+  rollD20,
   takeRest,
   type AbilityName,
-  type CharacterSnapshot
+  type CharacterSnapshot,
+  type RollMode
 } from "../character/character";
 import { characterDatabase } from "../persistence/characterDatabase";
 import { deserializeCharacter, serializeCharacter } from "../transfer/characterTransfer";
@@ -82,6 +84,7 @@ export default function App() {
   const [rulesPackage, setRulesPackage] = useState<RulesPackage | null>(null);
   const [rulesQuery, setRulesQuery] = useState("");
   const [storageEstimate, setStorageEstimate] = useState<StorageEstimate | null>(null);
+  const [rollMode, setRollMode] = useState<RollMode>("normal");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const rulesInputRef = useRef<HTMLInputElement>(null);
 
@@ -317,6 +320,22 @@ export default function App() {
 
   async function rollDice(expression: string) {
     if (!selected) return;
+    if (/^1?d20$/i.test(expression.trim()) && rollMode !== "normal") {
+      const d20 = rollD20(rollMode);
+      await updateSelected({
+        diceHistory: [
+          {
+            expression: `${expression.trim()} (${rollMode})`,
+            result: d20.result,
+            rolls: d20.rolls,
+            timestamp: new Date().toISOString()
+          },
+          ...selected.diceHistory
+        ].slice(0, 50)
+      });
+      setError("");
+      return;
+    }
     const match = expression.trim().match(/^(\d*)d(\d+)([+-]\d+)?$/i);
     if (!match) {
       setError("Use a dice expression such as 1d20+5");
@@ -605,6 +624,19 @@ export default function App() {
                       void rollDice(String(data.get("dice") || ""));
                     }}
                   >
+                    <div className="roll-mode" aria-label="Roll mode">
+                      {(["normal", "advantage", "disadvantage"] as RollMode[]).map((mode) => (
+                        <label key={mode}>
+                          <input
+                            type="radio"
+                            name="rollMode"
+                            checked={rollMode === mode}
+                            onChange={() => setRollMode(mode)}
+                          />
+                          {mode}
+                        </label>
+                      ))}
+                    </div>
                     <label>
                       Dice expression
                       <input name="dice" defaultValue="1d20" />

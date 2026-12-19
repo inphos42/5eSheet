@@ -193,6 +193,26 @@ export function getEncumbrance(character: CharacterSnapshot): {
   };
 }
 
+export type RollMode = "normal" | "advantage" | "disadvantage";
+
+export function rollD20(
+  mode: RollMode,
+  random: () => number = Math.random
+): { rolls: number[]; result: number } {
+  if (mode === "normal") {
+    const result = 1 + Math.floor(random() * 20);
+    return { rolls: [result], result };
+  }
+  const rolls = [
+    1 + Math.floor(random() * 20),
+    1 + Math.floor(random() * 20)
+  ];
+  return {
+    rolls,
+    result: mode === "advantage" ? Math.max(...rolls) : Math.min(...rolls)
+  };
+}
+
 export type RestType = "short" | "long";
 
 export function takeRest(character: CharacterSnapshot, rest: RestType): CharacterSnapshot {

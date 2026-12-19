@@ -14,6 +14,7 @@ npm run dev
 ```bash
 npm test
 npm run build
+npm run test:e2e
 ```
 
 Characters and settings are stored in browser IndexedDB. Character JSON files

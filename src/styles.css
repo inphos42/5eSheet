@@ -68,6 +68,9 @@ textarea { width: 100%; resize: vertical; border: 1px solid #4b5563; border-radi
 .rules-browser { margin-top: 16px; }
 .rules-browser article { border-top: 1px solid #4b5563; padding-top: 8px; }
 .record-type { margin-left: 8px; color: #9ca3af; }
+.roll-mode { display: flex; gap: 8px; }
+.roll-mode label { grid-template-columns: auto 1fr; align-items: center; text-transform: capitalize; }
+.roll-mode input { width: auto; }
 .empty {
   display: grid;
   place-items: center;
