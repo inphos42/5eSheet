@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import {
+  CharacterSnapshotSchema,
+  createCharacter,
+  getAbilityModifier,
+  getProficiencyBonus,
+  getCharacterLevel,
+  takeRest
+} from "./character";
+
+describe("character snapshot", () => {
+  it("creates a reloadable 2024 character", () => {
+    const character = createCharacter("Aria");
+
+    expect(character.name).toBe("Aria");
+    expect(character.rulesEdition).toBe("2024");
+    expect(character.hitPoints.current).toBe(character.hitPoints.maximum);
+  });
+
+  it("rejects an invalid character export", () => {
+    expect(() =>
+      CharacterSnapshotSchema.parse({ schemaVersion: 999 })
+    ).toThrow();
+  });
+
+  it("calculates a 2024 ability modifier", () => {
+    expect(getAbilityModifier(15)).toBe(2);
+  });
+
+  it("calculates 2024 proficiency bonuses by character level", () => {
+    expect(getProficiencyBonus(1)).toBe(2);
+    expect(getProficiencyBonus(5)).toBe(3);
+    expect(getProficiencyBonus(9)).toBe(4);
+    expect(getProficiencyBonus(17)).toBe(6);
+  });
+
+  it("takes a long rest and restores configured resources", () => {
+    const character = createCharacter("Resting hero");
+    character.resources = [
+      { id: "ki", name: "Ki", current: 1, maximum: 5, reset: "long" },
+      { id: "second-wind", name: "Second Wind", current: 0, maximum: 1, reset: "short" }
+    ];
+
+    const rested = takeRest(character, "long");
+
+    expect(rested.resources.find((resource) => resource.id === "ki")?.current).toBe(5);
+    expect(rested.resources.find((resource) => resource.id === "second-wind")?.current).toBe(1);
+  });
+
+  it("sums multiclass class levels into character level", () => {
+    const character = createCharacter("Multiclass hero");
+    character.classLevels = [
+      { id: "fighter", name: "Fighter", level: 3 },
+      { id: "wizard", name: "Wizard", level: 2 }
+    ];
+
+    expect(getCharacterLevel(character)).toBe(5);
+  });
+});

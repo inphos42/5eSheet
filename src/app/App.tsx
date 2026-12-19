@@ -1,0 +1,736 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  createCharacter,
+  getAbilityModifier,
+  getCharacterLevel,
+  getProficiencyBonus,
+  takeRest,
+  type AbilityName,
+  type CharacterSnapshot
+} from "../character/character";
+import { characterDatabase } from "../persistence/characterDatabase";
+import { deserializeCharacter, serializeCharacter } from "../transfer/characterTransfer";
+import { deserializeRulesPackage, searchRules, type RulesPackage } from "../rules/rulesPackage";
+
+const SKILLS = [
+  "Acrobatics",
+  "Animal Handling",
+  "Arcana",
+  "Athletics",
+  "Deception",
+  "History",
+  "Insight",
+  "Intimidation",
+  "Investigation",
+  "Medicine",
+  "Nature",
+  "Perception",
+  "Performance",
+  "Persuasion",
+  "Religion",
+  "Sleight of Hand",
+  "Stealth",
+  "Survival"
+] as const;
+
+const CONDITIONS = [
+  "Blinded",
+  "Charmed",
+  "Deafened",
+  "Exhaustion",
+  "Frightened",
+  "Grappled",
+  "Incapacitated",
+  "Invisible",
+  "Paralyzed",
+  "Petrified",
+  "Poisoned",
+  "Prone",
+  "Restrained",
+  "Stunned",
+  "Unconscious"
+] as const;
+
+const SKILL_ABILITIES: Record<(typeof SKILLS)[number], AbilityName> = {
+  Acrobatics: "dexterity",
+  "Animal Handling": "wisdom",
+  Arcana: "intelligence",
+  Athletics: "strength",
+  Deception: "charisma",
+  History: "intelligence",
+  Insight: "wisdom",
+  Intimidation: "charisma",
+  Investigation: "intelligence",
+  Medicine: "wisdom",
+  Nature: "intelligence",
+  Perception: "wisdom",
+  Performance: "charisma",
+  Persuasion: "charisma",
+  Religion: "intelligence",
+  "Sleight of Hand": "dexterity",
+  Stealth: "dexterity",
+  Survival: "wisdom"
+};
+
+export default function App() {
+  const [characters, setCharacters] = useState<CharacterSnapshot[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [rulesPackage, setRulesPackage] = useState<RulesPackage | null>(null);
+  const [rulesQuery, setRulesQuery] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const rulesInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    void characterDatabase.characters.toArray().then((stored) => {
+      setCharacters(stored);
+      setSelectedId(stored[0]?.id ?? null);
+    });
+    void characterDatabase.rules.get("2024").then((stored) => {
+      if (stored) setRulesPackage(stored);
+    });
+  }, []);
+
+  const selected = characters.find((character) => character.id === selectedId) ?? null;
+
+  async function create() {
+    const character = createCharacter(`Character ${characters.length + 1}`);
+    await characterDatabase.characters.put(character);
+    setCharacters((current) => [...current, character]);
+    setSelectedId(character.id);
+  }
+
+  async function updateSelected(update: Partial<CharacterSnapshot>) {
+    if (!selected) return;
+    const updated = { ...selected, ...update };
+    await characterDatabase.characters.put(updated);
+    setCharacters((current) =>
+      current.map((character) => character.id === updated.id ? updated : character)
+    );
+  }
+
+  async function updateHitPoints(field: "maximum" | "current" | "temporary", value: string) {
+    if (!selected) return;
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < 0) return;
+    await updateSelected({
+      hitPoints: { ...selected.hitPoints, [field]: number }
+    });
+  }
+
+  async function updateLevel(value: string) {
+    const level = Number(value);
+    if (Number.isInteger(level) && level >= 1 && level <= 20) {
+      await updateSelected({ level });
+    }
+  }
+
+  async function updateArmorClass(value: string) {
+    const armorClass = Number(value);
+    if (Number.isInteger(armorClass) && armorClass >= 0) {
+      await updateSelected({ armorClass });
+    }
+  }
+
+  async function updateAbilityScore(ability: AbilityName, value: string) {
+    if (!selected) return;
+    const score = Number(value);
+    if (!Number.isInteger(score) || score < 1 || score > 30) return;
+    await updateSelected({
+      abilityScores: { ...selected.abilityScores, [ability]: score }
+    });
+  }
+
+  async function toggleSavingThrow(ability: AbilityName) {
+    if (!selected) return;
+    const isProficient = selected.savingThrowProficiencies.includes(ability);
+    const savingThrowProficiencies = isProficient
+      ? selected.savingThrowProficiencies.filter((item) => item !== ability)
+      : [...selected.savingThrowProficiencies, ability];
+    await updateSelected({ savingThrowProficiencies });
+  }
+
+  async function toggleSkill(skill: string) {
+    if (!selected) return;
+    const proficient = selected.skillProficiencies.includes(skill);
+    await updateSelected({
+      skillProficiencies: proficient
+        ? selected.skillProficiencies.filter((item) => item !== skill)
+        : [...selected.skillProficiencies, skill]
+    });
+  }
+
+  async function addClassLevel() {
+    if (!selected) return;
+    await updateSelected({
+      classLevels: [
+        ...selected.classLevels,
+        { id: crypto.randomUUID(), name: "New class", level: 1 }
+      ]
+    });
+  }
+
+  async function toggleCondition(condition: string) {
+    if (!selected) return;
+    await updateSelected({
+      conditions: selected.conditions.includes(condition)
+        ? selected.conditions.filter((item) => item !== condition)
+        : [...selected.conditions, condition]
+    });
+  }
+
+  async function rest(restType: "short" | "long") {
+    if (!selected) return;
+    await updateSelected(takeRest(selected, restType));
+  }
+
+  async function spendResource(id: string, amount: number) {
+    if (!selected) return;
+    await updateSelected({
+      resources: selected.resources.map((resource) =>
+        resource.id === id
+          ? { ...resource, current: Math.max(0, resource.current - amount) }
+          : resource
+      )
+    });
+  }
+
+  async function addResource() {
+    if (!selected) return;
+    await updateSelected({
+      resources: [
+        ...selected.resources,
+        {
+          id: crypto.randomUUID(),
+          name: "New resource",
+          current: 1,
+          maximum: 1,
+          reset: "long"
+        }
+      ]
+    });
+  }
+
+  async function addSpellSlot() {
+    if (!selected) return;
+    const level = Math.min(9, selected.spellSlots.length + 1);
+    await updateSelected({
+      spellSlots: [
+        ...selected.spellSlots,
+        { level, current: 0, maximum: 0 }
+      ]
+    });
+  }
+
+  async function updateSpellSlot(level: number, field: "current" | "maximum", value: string) {
+    if (!selected) return;
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < 0) return;
+    await updateSelected({
+      spellSlots: selected.spellSlots.map((slot) =>
+        slot.level === level ? { ...slot, [field]: number } : slot
+      )
+    });
+  }
+
+  async function addAttack() {
+    if (!selected) return;
+    await updateSelected({
+      attacks: [
+        ...selected.attacks,
+        { id: crypto.randomUUID(), name: "New attack", bonus: 0, damage: "1d6" }
+      ]
+    });
+  }
+
+  async function addFeature() {
+    if (!selected) return;
+    await updateSelected({
+      features: [
+        ...selected.features,
+        { id: crypto.randomUUID(), name: "New feature", description: "" }
+      ]
+    });
+  }
+
+  async function addInventoryItem() {
+    if (!selected) return;
+    await updateSelected({
+      inventory: [
+        ...selected.inventory,
+        { id: crypto.randomUUID(), name: "New item", quantity: 1, weight: 0, attuned: false }
+      ]
+    });
+  }
+
+  async function rollDice(expression: string) {
+    if (!selected) return;
+    const match = expression.trim().match(/^(\d*)d(\d+)([+-]\d+)?$/i);
+    if (!match) {
+      setError("Use a dice expression such as 1d20+5");
+      return;
+    }
+    const count = Math.max(1, Number(match[1] || "1"));
+    const sides = Number(match[2]);
+    if (!Number.isInteger(sides) || sides < 2 || count > 100) {
+      setError("Dice count or size is unsupported");
+      return;
+    }
+    const modifier = match[3] ? Number(match[3]) : 0;
+    const rolls = Array.from({ length: count }, () => 1 + Math.floor(Math.random() * sides));
+    const result = rolls.reduce((sum, roll) => sum + roll, 0) + modifier;
+    await updateSelected({
+      diceHistory: [
+        {
+          expression,
+          result,
+          rolls,
+          timestamp: new Date().toISOString()
+        },
+        ...selected.diceHistory
+      ].slice(0, 50)
+    });
+    setError("");
+  }
+
+  async function removeSelected() {
+    if (!selected) return;
+    await characterDatabase.characters.delete(selected.id);
+    const remaining = characters.filter((character) => character.id !== selected.id);
+    setCharacters(remaining);
+    setSelectedId(remaining[0]?.id ?? null);
+  }
+
+  function exportSelected() {
+    if (!selected) return;
+    const url = URL.createObjectURL(new Blob([serializeCharacter(selected)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${selected.name || "character"}.5esheet.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function importFile(file: File) {
+    try {
+      const character = deserializeCharacter(await file.text());
+      await characterDatabase.characters.put(character);
+      setCharacters((current) => [
+        ...current.filter((item) => item.id !== character.id),
+        character
+      ]);
+      setSelectedId(character.id);
+      setError("");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not import character");
+    }
+  }
+
+  async function importRules(file: File) {
+    try {
+      const rules = deserializeRulesPackage(await file.text());
+      await characterDatabase.rules.put(rules);
+      setRulesPackage(rules);
+      setError("");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not import rules");
+    }
+  }
+
+  return (
+    <main>
+      <header>
+        <h1>5eSheet</h1>
+        <div className="actions">
+          <button type="button" onClick={() => void create()}>New character</button>
+          <button type="button" onClick={() => fileInputRef.current?.click()}>Import</button>
+          <button type="button" onClick={() => rulesInputRef.current?.click()}>Import rules</button>
+          <input
+            ref={fileInputRef}
+            hidden
+            type="file"
+            accept=".json,application/json"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void importFile(file);
+              event.target.value = "";
+            }}
+          />
+        </div>
+      </header>
+
+      {error && <p className="error" role="alert">{error}</p>}
+
+      {characters.length === 0 ? (
+        <section className="empty">
+          <p>No characters saved locally.</p>
+          <button type="button" onClick={() => void create()}>Create character</button>
+        </section>
+      ) : (
+        <div className="layout">
+          <nav aria-label="Characters">
+            {characters.map((character) => (
+              <button
+                type="button"
+                className={character.id === selectedId ? "character active" : "character"}
+                key={character.id}
+                onClick={() => setSelectedId(character.id)}
+              >
+                {character.name}
+              </button>
+            ))}
+          </nav>
+
+          {selected && (
+            <section className="sheet" aria-label="Character sheet">
+              <label>
+                Character name
+                <input
+                  value={selected.name}
+                  onChange={(event) => void updateSelected({ name: event.target.value })}
+                />
+              </label>
+              <p className="edition">Rules edition: {selected.rulesEdition}</p>
+              <div className="core-stats">
+                <label>
+                  Level
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    value={getCharacterLevel(selected)}
+                    onChange={(event) => void updateLevel(event.target.value)}
+                  />
+                </label>
+                <label>
+                  Proficiency bonus
+                  <output>+{getProficiencyBonus(selected.level)}</output>
+                </label>
+                <label>
+                  Armor class
+                  <input
+                    type="number"
+                    min="0"
+                    value={selected.armorClass}
+                    onChange={(event) => void updateArmorClass(event.target.value)}
+                  />
+                </label>
+              </div>
+              <section className="subpanel">
+                <h2>Classes</h2>
+                <button type="button" onClick={() => void addClassLevel()}>Add class</button>
+                {selected.classLevels.map((classLevel) => (
+                  <div className="row" key={classLevel.id}>
+                    <input
+                      aria-label="Class name"
+                      value={classLevel.name}
+                      onChange={(event) => void updateSelected({
+                        classLevels: selected.classLevels.map((item) =>
+                          item.id === classLevel.id
+                            ? { ...item, name: event.target.value }
+                            : item
+                        )
+                      })}
+                    />
+                    <input
+                      aria-label={`${classLevel.name} level`}
+                      type="number"
+                      min="1"
+                      max="20"
+                      value={classLevel.level}
+                      onChange={(event) => void updateSelected({
+                        classLevels: selected.classLevels.map((item) =>
+                          item.id === classLevel.id
+                            ? { ...item, level: Math.max(1, Math.min(20, Number(event.target.value))) }
+                            : item
+                        )
+                      })}
+                    />
+                  </div>
+                ))}
+              </section>
+              <fieldset className="abilities">
+                <legend>Ability scores</legend>
+                {(Object.keys(selected.abilityScores) as AbilityName[]).map((ability) => {
+                  const score = selected.abilityScores[ability];
+                  const modifier = getAbilityModifier(score);
+                  return (
+                    <label key={ability}>
+                      {ability}
+                      <input
+                        type="number"
+                        min="1"
+                        max="30"
+                        value={score}
+                        onChange={(event) => void updateAbilityScore(ability, event.target.value)}
+                      />
+                      <output>{modifier >= 0 ? "+" : ""}{modifier}</output>
+                    </label>
+                  );
+                })}
+              </fieldset>
+              <fieldset className="skills">
+                <legend>Skill proficiencies</legend>
+                {SKILLS.map((skill) => {
+                  const proficient = selected.skillProficiencies.includes(skill);
+                  const modifier = getAbilityModifier(
+                    selected.abilityScores[SKILL_ABILITIES[skill]]
+                  ) + (proficient ? getProficiencyBonus(selected.level) : 0);
+                  return (
+                    <label key={skill}>
+                      <input
+                        type="checkbox"
+                        checked={proficient}
+                        onChange={() => void toggleSkill(skill)}
+                      />
+                      {skill}: {modifier >= 0 ? "+" : ""}{modifier}
+                    </label>
+                  );
+                })}
+              </fieldset>
+              <div className="panel-grid">
+                <section className="subpanel">
+                  <h2>Rest and dice</h2>
+                  <div className="actions">
+                    <button type="button" onClick={() => void rest("short")}>Short rest</button>
+                    <button type="button" onClick={() => void rest("long")}>Long rest</button>
+                  </div>
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const form = event.currentTarget;
+                      const data = new FormData(form);
+                      void rollDice(String(data.get("dice") || ""));
+                    }}
+                  >
+                    <label>
+                      Dice expression
+                      <input name="dice" defaultValue="1d20" />
+                    </label>
+                    <button type="submit">Roll</button>
+                  </form>
+                  {selected.diceHistory[0] && (
+                    <p>
+                      Last roll: {selected.diceHistory[0].expression} ={" "}
+                      <strong>{selected.diceHistory[0].result}</strong>
+                    </p>
+                  )}
+                </section>
+                <section className="subpanel">
+                  <h2>Resources</h2>
+                  <button type="button" onClick={() => void addResource()}>Add resource</button>
+                  {selected.resources.map((resource) => (
+                    <div className="row" key={resource.id}>
+                      <input
+                        aria-label={`${resource.name} name`}
+                        value={resource.name}
+                        onChange={(event) => void updateSelected({
+                          resources: selected.resources.map((item) =>
+                            item.id === resource.id ? { ...item, name: event.target.value } : item
+                          )
+                        })}
+                      />
+                      <input
+                        aria-label={`${resource.name} current`}
+                        type="number"
+                        min="0"
+                        value={resource.current}
+                        onChange={(event) => void updateSelected({
+                          resources: selected.resources.map((item) =>
+                            item.id === resource.id
+                              ? { ...item, current: Math.max(0, Number(event.target.value)) }
+                              : item
+                          )
+                        })}
+                      />
+                      <span>/ {resource.maximum}</span>
+                      <button type="button" onClick={() => void spendResource(resource.id, 1)}>-1</button>
+                    </div>
+                  ))}
+                </section>
+              </div>
+              <section className="subpanel">
+                <h2>Spell slots</h2>
+                <button type="button" onClick={() => void addSpellSlot()}>Add spell level</button>
+                {selected.spellSlots.map((slot) => (
+                  <div className="row" key={slot.level}>
+                    <strong>Level {slot.level}</strong>
+                    <label>
+                      Used/available
+                      <input
+                        type="number"
+                        min="0"
+                        value={slot.current}
+                        onChange={(event) => void updateSpellSlot(slot.level, "current", event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Maximum
+                      <input
+                        type="number"
+                        min="0"
+                        value={slot.maximum}
+                        onChange={(event) => void updateSpellSlot(slot.level, "maximum", event.target.value)}
+                      />
+                    </label>
+                  </div>
+                ))}
+              </section>
+              <div className="panel-grid">
+                <section className="subpanel">
+                  <h2>Attacks</h2>
+                  <button type="button" onClick={() => void addAttack()}>Add attack</button>
+                  {selected.attacks.map((attack) => (
+                    <div className="row" key={attack.id}>
+                      <input
+                        value={attack.name}
+                        aria-label="Attack name"
+                        onChange={(event) => void updateSelected({
+                          attacks: selected.attacks.map((item) =>
+                            item.id === attack.id ? { ...item, name: event.target.value } : item
+                          )
+                        })}
+                      />
+                      <input
+                        value={attack.bonus}
+                        aria-label="Attack bonus"
+                        type="number"
+                        onChange={(event) => void updateSelected({
+                          attacks: selected.attacks.map((item) =>
+                            item.id === attack.id ? { ...item, bonus: Number(event.target.value) } : item
+                          )
+                        })}
+                      />
+                      <input
+                        value={attack.damage}
+                        aria-label="Attack damage"
+                        onChange={(event) => void updateSelected({
+                          attacks: selected.attacks.map((item) =>
+                            item.id === attack.id ? { ...item, damage: event.target.value } : item
+                          )
+                        })}
+                      />
+                    </div>
+                  ))}
+                </section>
+                <section className="subpanel">
+                  <h2>Inventory</h2>
+                  <button type="button" onClick={() => void addInventoryItem()}>Add item</button>
+                  {selected.inventory.map((item) => (
+                    <div className="row" key={item.id}>
+                      <input
+                        value={item.name}
+                        aria-label="Item name"
+                        onChange={(event) => void updateSelected({
+                          inventory: selected.inventory.map((entry) =>
+                            entry.id === item.id ? { ...entry, name: event.target.value } : entry
+                          )
+                        })}
+                      />
+                      <input
+                        value={item.quantity}
+                        aria-label="Item quantity"
+                        type="number"
+                        min="0"
+                        onChange={(event) => void updateSelected({
+                          inventory: selected.inventory.map((entry) =>
+                            entry.id === item.id
+                              ? { ...entry, quantity: Math.max(0, Number(event.target.value)) }
+                              : entry
+                          )
+                        })}
+                      />
+                    </div>
+                  ))}
+                </section>
+              </div>
+              <section className="subpanel">
+                <h2>Features</h2>
+                <button type="button" onClick={() => void addFeature()}>Add feature</button>
+                {selected.features.map((feature) => (
+                  <label className="feature" key={feature.id}>
+                    <input
+                      value={feature.name}
+                      onChange={(event) => void updateSelected({
+                        features: selected.features.map((item) =>
+                          item.id === feature.id ? { ...item, name: event.target.value } : item
+                        )
+                      })}
+                    />
+                    <textarea
+                      value={feature.description}
+                      onChange={(event) => void updateSelected({
+                        features: selected.features.map((item) =>
+                          item.id === feature.id
+                            ? { ...item, description: event.target.value }
+                            : item
+                        )
+                      })}
+                    />
+                  </label>
+                ))}
+              </section>
+              <fieldset className="conditions">
+                <legend>Conditions</legend>
+                {CONDITIONS.map((condition) => (
+                  <label key={condition}>
+                    <input
+                      type="checkbox"
+                      checked={selected.conditions.includes(condition)}
+                      onChange={() => void toggleCondition(condition)}
+                    />
+                    {condition}
+                  </label>
+                ))}
+              </fieldset>
+              <label>
+                Notes
+                <textarea
+                  rows={5}
+                  value={selected.notes}
+                  onChange={(event) => void updateSelected({ notes: event.target.value })}
+                />
+              </label>
+              <fieldset className="saving-throws">
+                <legend>Saving throw proficiencies</legend>
+                {(Object.keys(selected.abilityScores) as AbilityName[]).map((ability) => {
+                  const proficient = selected.savingThrowProficiencies.includes(ability);
+                  const modifier = getAbilityModifier(selected.abilityScores[ability])
+                    + (proficient ? getProficiencyBonus(selected.level) : 0);
+                  return (
+                    <label key={ability}>
+                      <input
+                        type="checkbox"
+                        checked={proficient}
+                        onChange={() => void toggleSavingThrow(ability)}
+                      />
+                      {ability}: {modifier >= 0 ? "+" : ""}{modifier}
+                    </label>
+                  );
+                })}
+              </fieldset>
+              <div className="hit-points">
+                {(["maximum", "current", "temporary"] as const).map((field) => (
+                  <label key={field}>
+                    {field[0].toUpperCase() + field.slice(1)} HP
+                    <input
+                      type="number"
+                      min="0"
+                      value={selected.hitPoints[field]}
+                      onChange={(event) => void updateHitPoints(field, event.target.value)}
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="actions">
+                <button type="button" onClick={exportSelected}>Export</button>
+                <button type="button" onClick={() => window.print()}>Print</button>
+                <button type="button" className="danger" onClick={() => void removeSelected()}>Delete</button>
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+    </main>
+  );
+}

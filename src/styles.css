@@ -1,0 +1,97 @@
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  color: #e5e7eb;
+  background: #111827;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+
+main { max-width: 960px; margin: 0 auto; padding: 24px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+h1 { margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+button {
+  border: 1px solid #4b5563;
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #f9fafb;
+  background: #374151;
+}
+button:hover { background: #4b5563; }
+.danger { border-color: #7f1d1d; background: #991b1b; }
+.layout { display: grid; grid-template-columns: 220px 1fr; gap: 16px; margin-top: 24px; }
+nav { display: flex; flex-direction: column; gap: 8px; }
+.character { text-align: left; }
+.character.active { border-color: #60a5fa; background: #1d4ed8; }
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border: 1px solid #374151;
+  border-radius: 12px;
+  padding: 20px;
+  background: #1f2937;
+}
+label { display: grid; gap: 6px; font-weight: 600; }
+input {
+  width: 100%;
+  border: 1px solid #4b5563;
+  border-radius: 6px;
+  padding: 8px;
+  color: #f9fafb;
+  background: #111827;
+}
+.hit-points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.core-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.abilities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; border: 0; padding: 0; }
+.abilities legend, .saving-throws legend { margin-bottom: 8px; font-weight: 700; }
+.abilities label { border: 1px solid #4b5563; border-radius: 8px; padding: 10px; text-transform: capitalize; }
+.abilities output { color: #60a5fa; font-size: 1.25rem; }
+.saving-throws { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border: 0; padding: 0; }
+.saving-throws label { grid-template-columns: auto 1fr; align-items: center; text-transform: capitalize; }
+.saving-throws input { width: auto; }
+.skills, .conditions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border: 0; padding: 0; }
+.skills legend, .conditions legend { margin-bottom: 8px; font-weight: 700; }
+.skills label, .conditions label { grid-template-columns: auto 1fr; align-items: center; }
+.skills input, .conditions input { width: auto; }
+.panel-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.subpanel { display: flex; flex-direction: column; gap: 10px; border: 1px solid #4b5563; border-radius: 8px; padding: 12px; }
+.subpanel h2 { margin: 0; font-size: 1.1rem; }
+.row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; }
+.feature { display: grid; gap: 8px; }
+textarea { width: 100%; resize: vertical; border: 1px solid #4b5563; border-radius: 6px; padding: 8px; color: #f9fafb; background: #111827; }
+.edition { color: #9ca3af; }
+.empty {
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  border: 1px dashed #4b5563;
+  border-radius: 12px;
+  margin-top: 24px;
+}
+.error { border: 1px solid #7f1d1d; border-radius: 8px; padding: 12px; background: #450a0a; }
+
+@media (max-width: 640px) {
+  header { align-items: flex-start; flex-direction: column; }
+  .layout { grid-template-columns: 1fr; }
+  nav { flex-direction: row; overflow-x: auto; }
+  .character { white-space: nowrap; }
+  .hit-points { grid-template-columns: 1fr; }
+  .core-stats, .abilities, .saving-throws { grid-template-columns: 1fr; }
+  .skills, .conditions, .panel-grid { grid-template-columns: 1fr; }
+  .row { grid-template-columns: 1fr; }
+}
+
+@media print {
+  :root { color: #000; background: #fff; color-scheme: light; }
+  main { max-width: none; padding: 0; }
+  header, nav, .actions, .error { display: none !important; }
+  .layout { display: block; }
+  .sheet { border: 0; background: #fff; }
+  .subpanel { break-inside: avoid; border-color: #999; }
+  input, textarea { border: 0; color: #000; background: #fff; }
+}
