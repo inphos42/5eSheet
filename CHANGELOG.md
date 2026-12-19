@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Added preview-before-confirm character import for documented CC5.5e JSON envelopes.
+- Added Fight Club 5e XML compendium normalization.
+- Added CC5.5e compendium JSON normalization.
+- Added source provenance to imported character snapshots.
+
 ## 0.1.0
 
 - Added a local-first PWA character sheet.

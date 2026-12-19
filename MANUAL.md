@@ -115,3 +115,12 @@ document.
 Character data is stored locally in IndexedDB. It is not sent to a server.
 Clearing browser site data can remove characters and imported rules. Export
 important characters as JSON backups.
+
+## External compendium imports
+
+Select **Import rules** with a supported Fight Club 5e XML compendium or
+CC5.5e rules envelope. Review the record count and warnings, then confirm the
+import.
+
+Direct 5etools imports are not available. Use a locally authored or authorized
+2024 rules package that matches 5eSheet's documented JSON schema.

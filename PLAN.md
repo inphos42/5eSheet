@@ -59,6 +59,15 @@ domain model.
   class features according to the selected 2024 rules.
 - **REQ-013:** When a character is created or loaded, the system shall default
   to 2024 rules and clearly identify edition-specific derived values.
+- **REQ-014:** When the player imports an external character or compendium,
+  the system shall detect the source format, preview normalized results, and
+  require confirmation before mutating local data.
+- **REQ-015:** When an external CC5.5e or Fight Club 5e field cannot be mapped
+  safely, the system shall report it as unsupported and shall not silently
+  invent a rule value.
+- **REQ-016:** When an external character or rules package is imported, the
+  system shall preserve source format, source name, schema version, and import
+  provenance.
 
 ### 2.2 Cockburn Use Cases
 
@@ -92,6 +101,16 @@ domain model.
   hit dice, features, and spellcasting reflect the multiclass configuration.
 - **Extensions:** Apply a level at the next level-up; preview changes before
   committing them; remove a class level through a migration-safe edit.
+
+#### UC-6 Import external characters and compendiums
+
+- **Primary actor:** Player
+- **Goal:** Bring authorized character or rules data from CC5.5e, Fight Club
+  5e, or 5etools-compatible sources into local storage.
+- **Success:** The source is identified, records are previewed, unmapped fields
+  are visible, and confirmed data is normalized into 5eSheet schemas.
+- **Extensions:** Import character JSON/XML; import compendium XML/JSON;
+  resolve missing source records; reject incompatible or malformed exports.
 
 #### UC-4 Share or back up a character
 
@@ -224,6 +243,26 @@ website or assuming a proprietary API. A source adapter should preserve:
 - Rule text as structured text plus safe plain-text rendering.
 - Links to prerequisite records.
 
+### External interoperability
+
+External formats belong behind source-specific anti-corruption adapters:
+
+- `cc55eCharacterAdapter` maps an exported CC5.5e character to a character
+  snapshot.
+- `cc55eCompendiumAdapter` maps CC5.5e compendium data to rules records.
+- `fightClubCharacterAdapter` maps exported Fight Club 5e character data.
+- `fightClubCompendiumAdapter` maps Fight Club 5e XML compendiums.
+- `fiveToolsRulesAdapter` maps normalized 5etools-compatible JSON packages.
+
+Every adapter shall:
+
+- Detect source format and exporter/schema version before parsing.
+- Preserve source provenance and raw record identity.
+- Map only fields with a documented source-to-target rule.
+- Emit field-level warnings for unsupported or ambiguous values.
+- Produce no partial mutation before user confirmation.
+- Remain optional and edition-aware.
+
 ### Copyright boundary
 
 Do not copy, scrape, bundle, or redistribute restricted WotC or 5etools
@@ -262,6 +301,7 @@ Initial rule areas:
 | Sharing | Export/import rather than live sync | Two-way |
 | UI framework | React plus Vite | Two-way |
 | Domain architecture | Hexagonal, framework-independent core | Two-way |
+| External interoperability | Source-specific adapters; normalized domain import | Two-way |
 
 ## 9. Delivery Roadmap
 
@@ -322,6 +362,9 @@ and import the character while offline.
 7. **Transfer:** export, delete, import, and verify a character.
 8. **Offline:** install the PWA and run primary workflows without network access.
 9. **Reference:** import a rules package and search supported records.
+10. **External character import:** preview and import a CC5.5e character fixture.
+11. **External compendium import:** preview and import a CC5.5e or Fight Club
+    5e compendium fixture.
 
 Each slice ends with passing tests, documentation, and a demoable workflow.
 
@@ -375,6 +418,22 @@ Feature: Multiclass progression
     And the sheet grants the Wizard multiclass proficiencies
     And the hit-die pool includes d10 and d6 hit dice
     And combined spell slots are calculated for the multiclassed caster
+
+Feature: External character import
+  Scenario: Previewing a CC5.5e character
+    Given a supported CC5.5e character export is selected
+    And the character contains unmapped source fields
+    When the import preview is calculated
+    Then the mapped character values are shown
+    And the unmapped fields are listed as warnings
+    And no local character is changed until confirmation
+
+Feature: External compendium import
+  Scenario: Rejecting an unsupported compendium
+    Given a compendium with an unknown source schema
+    When the player imports it
+    Then no rules records are added
+    And a readable unsupported-format error is displayed
 ```
 
 Test expectations:

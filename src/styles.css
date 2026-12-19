@@ -80,6 +80,7 @@ textarea { width: 100%; resize: vertical; border: 1px solid #4b5563; border-radi
   margin-top: 24px;
 }
 .error { border: 1px solid #7f1d1d; border-radius: 8px; padding: 12px; background: #450a0a; }
+.import-preview { margin-top: 16px; border: 1px solid #d97706; border-radius: 8px; padding: 16px; background: #451a03; }
 
 @media (max-width: 640px) {
   header { align-items: flex-start; flex-direction: column; }

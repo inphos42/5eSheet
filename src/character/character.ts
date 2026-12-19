@@ -5,6 +5,13 @@ export const CharacterSnapshotSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   rulesEdition: z.literal("2024"),
+  sourceProvenance: z.object({
+    format: z.string().min(1),
+    sourceName: z.string().min(1),
+    exportVersion: z.string().min(1),
+    sourceRecordId: z.string().optional(),
+    importedAt: z.string().min(1)
+  }).optional(),
   level: z.number().int().min(1).max(20),
   armorClass: z.number().int().min(0),
   abilityScores: z.object({

@@ -16,6 +16,15 @@ import {
 import { characterDatabase } from "../persistence/characterDatabase";
 import { deserializeCharacter, serializeCharacter } from "../transfer/characterTransfer";
 import { deserializeRulesPackage, searchRules, type RulesPackage } from "../rules/rulesPackage";
+import {
+  detectExternalCharacter,
+  previewExternalCharacter,
+  type ExternalCharacterPreview
+} from "../transfer/externalCharacter";
+import {
+  previewExternalRules,
+  type ExternalRulesPreview
+} from "../transfer/externalRules";
 
 const SKILLS = [
   "Acrobatics",
@@ -85,6 +94,8 @@ export default function App() {
   const [rulesQuery, setRulesQuery] = useState("");
   const [storageEstimate, setStorageEstimate] = useState<StorageEstimate | null>(null);
   const [rollMode, setRollMode] = useState<RollMode>("normal");
+  const [externalPreview, setExternalPreview] = useState<ExternalCharacterPreview | null>(null);
+  const [externalRulesPreview, setExternalRulesPreview] = useState<ExternalRulesPreview | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const rulesInputRef = useRef<HTMLInputElement>(null);
 
@@ -384,7 +395,13 @@ export default function App() {
 
   async function importFile(file: File) {
     try {
-      const character = deserializeCharacter(await file.text());
+      const json = await file.text();
+      if (detectExternalCharacter(json)) {
+        setExternalPreview(previewExternalCharacter(json));
+        setError("");
+        return;
+      }
+      const character = deserializeCharacter(json);
       await characterDatabase.characters.put(character);
       setCharacters((current) => [
         ...current.filter((item) => item.id !== character.id),
@@ -399,13 +416,47 @@ export default function App() {
 
   async function importRules(file: File) {
     try {
-      const rules = deserializeRulesPackage(await file.text());
+      const source = await file.text();
+      if (source.trim().startsWith("<") || (() => {
+        try {
+          const data = JSON.parse(source) as { source?: string };
+          return ["cc5.5e", "cc55e", "character creator 5.5e"].includes(
+            String(data.source ?? "").toLowerCase()
+          );
+        } catch {
+          return false;
+        }
+      })()) {
+        setExternalRulesPreview(previewExternalRules(source));
+        setError("");
+        return;
+      }
+      const rules = deserializeRulesPackage(source);
       await characterDatabase.rules.put(rules);
       setRulesPackage(rules);
       setError("");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not import rules");
     }
+  }
+
+  async function confirmExternalImport() {
+    if (!externalPreview) return;
+    const character = externalPreview.character;
+    await characterDatabase.characters.put(character);
+    setCharacters((current) => [
+      ...current.filter((item) => item.id !== character.id),
+      character
+    ]);
+    setSelectedId(character.id);
+    setExternalPreview(null);
+  }
+
+  async function confirmExternalRulesImport() {
+    if (!externalRulesPreview) return;
+    await characterDatabase.rules.put(externalRulesPreview.rules);
+    setRulesPackage(externalRulesPreview.rules);
+    setExternalRulesPreview(null);
   }
 
   return (
@@ -442,6 +493,54 @@ export default function App() {
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
+      {externalPreview && (
+        <section className="import-preview" aria-label="External character import preview">
+          <h2>CC5.5e import preview</h2>
+          <p>
+            <strong>{externalPreview.character.name}</strong> · Level{" "}
+            {externalPreview.character.level} · AC {externalPreview.character.armorClass}
+          </p>
+          {externalPreview.warnings.length > 0 && (
+            <ul>
+              {externalPreview.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          )}
+          <div className="actions">
+            <button type="button" onClick={() => void confirmExternalImport()}>
+              Confirm import
+            </button>
+            <button type="button" onClick={() => setExternalPreview(null)}>
+              Cancel
+            </button>
+          </div>
+        </section>
+      )}
+      {externalRulesPreview && (
+        <section className="import-preview" aria-label="External rules import preview">
+          <h2>External rules import preview</h2>
+          <p>
+            {externalRulesPreview.rules.records.length} records from{" "}
+            {externalRulesPreview.rules.source}
+          </p>
+          {externalRulesPreview.warnings.length > 0 && (
+            <ul>
+              {externalRulesPreview.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          )}
+          <div className="actions">
+            <button type="button" onClick={() => void confirmExternalRulesImport()}>
+              Confirm import
+            </button>
+            <button type="button" onClick={() => setExternalRulesPreview(null)}>
+              Cancel
+            </button>
+          </div>
+        </section>
+      )}
       {storageEstimate?.quota && storageEstimate?.usage !== undefined && (
         <p className="storage-health">
           Local storage: {Math.round(storageEstimate.usage / 1024)} KB of{" "}

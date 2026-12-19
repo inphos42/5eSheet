@@ -24,6 +24,11 @@ backup file.
   effects, and a session log.
 - Encumbrance calculation and local storage health.
 - 2024 rules-package import and search.
+- CC5.5e character JSON preview and confirmation import for a documented
+  character envelope.
+- Fight Club 5e XML compendium preview and normalized import for common
+  compendium record tags.
+- CC5.5e compendium JSON preview and normalized import.
 - Print output and PWA offline caching.
 
 ## Data Model
@@ -46,6 +51,8 @@ packages are validated before mutation.
 
 - Rules-package imports are generic JSON adapters; content is not automatically
   scraped or redistributed.
+- Raw CC5.5e and Fight Club 5e schemas remain source-format dependent. Actual
+  application exports need representative fixtures before all fields can be mapped.
 - Multiclass calculations cover common 2024 caster categories but need
   edition-specific reference data for complete class-specific validation.
 - 2014 rules and mixed-edition characters are not supported.
