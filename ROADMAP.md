@@ -1,5 +1,9 @@
 # 5eSheet Preliminary Roadmap
 
+Status: Phases 0-4 implemented in commits after the walking-skeleton baseline.
+The Chromium end-to-end smoke test is configured, but this host could not launch
+it without root-installed Linux browser libraries.
+
 ## Phase 0: Walking Skeleton
 
 **Exit criterion:** A player can create, edit, save, reload, export, import,
