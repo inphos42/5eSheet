@@ -8,6 +8,7 @@ import {
   getCombinedSpellcasterLevel,
   getHitDice,
   getMulticlassSpellSlots,
+  getEncumbrance,
   takeRest
 } from "./character";
 
@@ -79,5 +80,16 @@ describe("character snapshot", () => {
     ];
 
     expect(getHitDice(character)).toEqual({ d10: 3, d6: 2 });
+  });
+
+  it("calculates total carried weight and carrying capacity", () => {
+    const character = createCharacter("Loaded hero");
+    character.abilityScores.strength = 16;
+    character.inventory = [
+      { id: "sword", name: "Sword", quantity: 1, weight: 3, attuned: false },
+      { id: "rope", name: "Rope", quantity: 2, weight: 5, attuned: false }
+    ];
+
+    expect(getEncumbrance(character)).toEqual({ totalWeight: 13, capacity: 240 });
   });
 });

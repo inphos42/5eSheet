@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const CharacterSnapshotSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
   id: z.string().min(1),
   name: z.string().min(1),
   rulesEdition: z.literal("2024"),
@@ -49,6 +49,27 @@ export const CharacterSnapshotSchema = z.object({
     quantity: z.number().int().min(0),
     weight: z.number().min(0),
     attuned: z.boolean()
+  })).default([]),
+  preparedSpells: z.array(z.object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    prepared: z.boolean(),
+    concentration: z.boolean()
+  })).default([]),
+  concentrationSpell: z.string().default(""),
+  deathSaves: z.object({
+    successes: z.number().int().min(0).max(3),
+    failures: z.number().int().min(0).max(3)
+  }).default({ successes: 0, failures: 0 }),
+  effects: z.array(z.object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    rounds: z.number().int().min(0)
+  })).default([]),
+  sessionLog: z.array(z.object({
+    id: z.string().min(1),
+    text: z.string().min(1),
+    timestamp: z.string().min(1)
   })).default([]),
   attacks: z.array(z.object({
     id: z.string().min(1),
@@ -158,6 +179,20 @@ export function getHitDice(character: CharacterSnapshot): Record<string, number>
   }, {});
 }
 
+export function getEncumbrance(character: CharacterSnapshot): {
+  totalWeight: number;
+  capacity: number;
+} {
+  const totalWeight = character.inventory.reduce(
+    (total, item) => total + item.weight * item.quantity,
+    0
+  );
+  return {
+    totalWeight,
+    capacity: character.abilityScores.strength * 15
+  };
+}
+
 export type RestType = "short" | "long";
 
 export function takeRest(character: CharacterSnapshot, rest: RestType): CharacterSnapshot {
@@ -181,7 +216,7 @@ export function takeRest(character: CharacterSnapshot, rest: RestType): Characte
 
 export function createCharacter(name: string): CharacterSnapshot {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: crypto.randomUUID(),
     name,
     rulesEdition: "2024",
@@ -202,6 +237,11 @@ export function createCharacter(name: string): CharacterSnapshot {
     spellSlots: [],
     resources: [],
     inventory: [],
+    preparedSpells: [],
+    concentrationSpell: "",
+    deathSaves: { successes: 0, failures: 0 },
+    effects: [],
+    sessionLog: [],
     attacks: [],
     features: [],
     conditions: [],

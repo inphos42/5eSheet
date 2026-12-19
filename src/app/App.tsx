@@ -3,6 +3,7 @@ import {
   createCharacter,
   getAbilityModifier,
   getCharacterLevel,
+  getEncumbrance,
   getHitDice,
   getMulticlassSpellSlots,
   getProficiencyBonus,
@@ -80,6 +81,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [rulesPackage, setRulesPackage] = useState<RulesPackage | null>(null);
   const [rulesQuery, setRulesQuery] = useState("");
+  const [storageEstimate, setStorageEstimate] = useState<StorageEstimate | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const rulesInputRef = useRef<HTMLInputElement>(null);
 
@@ -91,6 +93,7 @@ export default function App() {
     void characterDatabase.rules.get("2024").then((stored) => {
       if (stored) setRulesPackage(stored);
     });
+    void navigator.storage?.estimate().then(setStorageEstimate);
   }, []);
 
   const selected = characters.find((character) => character.id === selectedId) ?? null;
@@ -100,6 +103,19 @@ export default function App() {
     await characterDatabase.characters.put(character);
     setCharacters((current) => [...current, character]);
     setSelectedId(character.id);
+  }
+
+  async function duplicateSelected() {
+    if (!selected) return;
+    const duplicate = {
+      ...selected,
+      id: crypto.randomUUID(),
+      name: `${selected.name} copy`,
+      diceHistory: []
+    };
+    await characterDatabase.characters.put(duplicate);
+    setCharacters((current) => [...current, duplicate]);
+    setSelectedId(duplicate.id);
   }
 
   async function updateSelected(update: Partial<CharacterSnapshot>) {
@@ -265,6 +281,40 @@ export default function App() {
     });
   }
 
+  async function addPreparedSpell() {
+    if (!selected) return;
+    await updateSelected({
+      preparedSpells: [
+        ...selected.preparedSpells,
+        { id: crypto.randomUUID(), name: "New spell", prepared: true, concentration: false }
+      ]
+    });
+  }
+
+  async function addEffect() {
+    if (!selected) return;
+    await updateSelected({
+      effects: [
+        ...selected.effects,
+        { id: crypto.randomUUID(), name: "New effect", rounds: 1 }
+      ]
+    });
+  }
+
+  async function addSessionLog() {
+    if (!selected) return;
+    await updateSelected({
+      sessionLog: [
+        {
+          id: crypto.randomUUID(),
+          text: "Session entry",
+          timestamp: new Date().toISOString()
+        },
+        ...selected.sessionLog
+      ].slice(0, 100)
+    });
+  }
+
   async function rollDice(expression: string) {
     if (!selected) return;
     const match = expression.trim().match(/^(\d*)d(\d+)([+-]\d+)?$/i);
@@ -373,6 +423,12 @@ export default function App() {
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
+      {storageEstimate?.quota && storageEstimate?.usage !== undefined && (
+        <p className="storage-health">
+          Local storage: {Math.round(storageEstimate.usage / 1024)} KB of{" "}
+          {Math.round(storageEstimate.quota / 1024)} KB
+        </p>
+      )}
 
       {rulesPackage && (
         <section className="subpanel rules-browser">
@@ -624,6 +680,143 @@ export default function App() {
               </section>
               <div className="panel-grid">
                 <section className="subpanel">
+                  <h2>Prepared spells</h2>
+                  <button type="button" onClick={() => void addPreparedSpell()}>Add spell</button>
+                  {selected.preparedSpells.map((spell) => (
+                    <div className="row" key={spell.id}>
+                      <input
+                        value={spell.name}
+                        aria-label="Prepared spell name"
+                        onChange={(event) => void updateSelected({
+                          preparedSpells: selected.preparedSpells.map((item) =>
+                            item.id === spell.id ? { ...item, name: event.target.value } : item
+                          )
+                        })}
+                      />
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={spell.prepared}
+                          onChange={(event) => void updateSelected({
+                            preparedSpells: selected.preparedSpells.map((item) =>
+                              item.id === spell.id ? { ...item, prepared: event.target.checked } : item
+                            )
+                          })}
+                        />
+                        Prepared
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={spell.concentration}
+                          onChange={(event) => void updateSelected({
+                            preparedSpells: selected.preparedSpells.map((item) =>
+                              item.id === spell.id
+                                ? { ...item, concentration: event.target.checked }
+                                : item
+                            )
+                          })}
+                        />
+                        Concentration
+                      </label>
+                    </div>
+                  ))}
+                </section>
+                <section className="subpanel">
+                  <h2>Timed effects</h2>
+                  <button type="button" onClick={() => void addEffect()}>Add effect</button>
+                  {selected.effects.map((effect) => (
+                    <div className="row" key={effect.id}>
+                      <input
+                        value={effect.name}
+                        aria-label="Effect name"
+                        onChange={(event) => void updateSelected({
+                          effects: selected.effects.map((item) =>
+                            item.id === effect.id ? { ...item, name: event.target.value } : item
+                          )
+                        })}
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        value={effect.rounds}
+                        aria-label="Effect rounds"
+                        onChange={(event) => void updateSelected({
+                          effects: selected.effects.map((item) =>
+                            item.id === effect.id
+                              ? { ...item, rounds: Math.max(0, Number(event.target.value)) }
+                              : item
+                          )
+                        })}
+                      />
+                    </div>
+                  ))}
+                </section>
+              </div>
+              <div className="panel-grid">
+                <section className="subpanel">
+                  <h2>Concentration</h2>
+                  <label>
+                    Spell
+                    <input
+                      value={selected.concentrationSpell}
+                      onChange={(event) => void updateSelected({
+                        concentrationSpell: event.target.value
+                      })}
+                    />
+                  </label>
+                  <h3>Death saves</h3>
+                  <label>
+                    Successes
+                    <input
+                      type="number"
+                      min="0"
+                      max="3"
+                      value={selected.deathSaves.successes}
+                      onChange={(event) => void updateSelected({
+                        deathSaves: {
+                          ...selected.deathSaves,
+                          successes: Math.max(0, Math.min(3, Number(event.target.value)))
+                        }
+                      })}
+                    />
+                  </label>
+                  <label>
+                    Failures
+                    <input
+                      type="number"
+                      min="0"
+                      max="3"
+                      value={selected.deathSaves.failures}
+                      onChange={(event) => void updateSelected({
+                        deathSaves: {
+                          ...selected.deathSaves,
+                          failures: Math.max(0, Math.min(3, Number(event.target.value)))
+                        }
+                      })}
+                    />
+                  </label>
+                </section>
+                <section className="subpanel">
+                  <h2>Session log</h2>
+                  <button type="button" onClick={() => void addSessionLog()}>Add entry</button>
+                  {selected.sessionLog.map((entry) => (
+                    <label className="feature" key={entry.id}>
+                      <small>{new Date(entry.timestamp).toLocaleString()}</small>
+                      <textarea
+                        value={entry.text}
+                        onChange={(event) => void updateSelected({
+                          sessionLog: selected.sessionLog.map((item) =>
+                            item.id === entry.id ? { ...item, text: event.target.value } : item
+                          )
+                        })}
+                      />
+                    </label>
+                  ))}
+                </section>
+              </div>
+              <div className="panel-grid">
+                <section className="subpanel">
                   <h2>Attacks</h2>
                   <button type="button" onClick={() => void addAttack()}>Add attack</button>
                   {selected.attacks.map((attack) => (
@@ -768,9 +961,14 @@ export default function App() {
                   </label>
                 ))}
               </div>
+              <p>
+                Carrying weight: {getEncumbrance(selected).totalWeight} lb /{" "}
+                {getEncumbrance(selected).capacity} lb
+              </p>
               <div className="actions">
                 <button type="button" onClick={exportSelected}>Export</button>
                 <button type="button" onClick={() => window.print()}>Print</button>
+                <button type="button" onClick={() => void duplicateSelected()}>Duplicate</button>
                 <button type="button" className="danger" onClick={() => void removeSelected()}>Delete</button>
               </div>
             </section>
