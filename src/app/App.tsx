@@ -6,6 +6,7 @@ import {
   getEncumbrance,
   getHitDice,
   getMulticlassSpellSlots,
+  getNextAvailableSpellSlotLevel,
   getProficiencyBonus,
   rollD20,
   takeRest,
@@ -151,6 +152,7 @@ export default function App() {
   }
 
   async function updateLevel(value: string) {
+    if (!selected || selected.classLevels.length > 0) return;
     const level = Number(value);
     if (Number.isInteger(level) && level >= 1 && level <= 20) {
       await updateSelected({ level });
@@ -245,7 +247,8 @@ export default function App() {
 
   async function addSpellSlot() {
     if (!selected) return;
-    const level = Math.min(9, selected.spellSlots.length + 1);
+    const level = getNextAvailableSpellSlotLevel(selected.spellSlots);
+    if (level === null) return;
     await updateSelected({
       spellSlots: [
         ...selected.spellSlots,
@@ -607,12 +610,13 @@ export default function App() {
                     min="1"
                     max="20"
                     value={getCharacterLevel(selected)}
+                    readOnly={selected.classLevels.length > 0}
                     onChange={(event) => void updateLevel(event.target.value)}
                   />
                 </label>
                 <label>
                   Proficiency bonus
-                  <output>+{getProficiencyBonus(selected.level)}</output>
+                  <output>+{getProficiencyBonus(getCharacterLevel(selected))}</output>
                 </label>
                 <label>
                   Armor class
@@ -695,7 +699,7 @@ export default function App() {
                   const proficient = selected.skillProficiencies.includes(skill);
                   const modifier = getAbilityModifier(
                     selected.abilityScores[SKILL_ABILITIES[skill]]
-                  ) + (proficient ? getProficiencyBonus(selected.level) : 0);
+                  ) + (proficient ? getProficiencyBonus(getCharacterLevel(selected)) : 0);
                   return (
                     <label key={skill}>
                       <input
@@ -784,7 +788,13 @@ export default function App() {
               </div>
               <section className="subpanel">
                 <h2>Spell slots</h2>
-                <button type="button" onClick={() => void addSpellSlot()}>Add spell level</button>
+                <button
+                  type="button"
+                  onClick={() => void addSpellSlot()}
+                  disabled={getNextAvailableSpellSlotLevel(selected.spellSlots) === null}
+                >
+                  Add spell level
+                </button>
                 {selected.spellSlots.map((slot) => (
                   <div className="row" key={slot.level}>
                     <strong>Level {slot.level}</strong>
@@ -1066,7 +1076,7 @@ export default function App() {
                 {(Object.keys(selected.abilityScores) as AbilityName[]).map((ability) => {
                   const proficient = selected.savingThrowProficiencies.includes(ability);
                   const modifier = getAbilityModifier(selected.abilityScores[ability])
-                    + (proficient ? getProficiencyBonus(selected.level) : 0);
+                    + (proficient ? getProficiencyBonus(getCharacterLevel(selected)) : 0);
                   return (
                     <label key={ability}>
                       <input

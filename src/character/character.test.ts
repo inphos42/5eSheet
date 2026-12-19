@@ -10,7 +10,8 @@ import {
   getMulticlassSpellSlots,
   getEncumbrance,
   rollD20,
-  takeRest
+  takeRest,
+  getNextAvailableSpellSlotLevel
 } from "./character";
 
 describe("character snapshot", () => {
@@ -60,6 +61,24 @@ describe("character snapshot", () => {
     ];
 
     expect(getCharacterLevel(character)).toBe(5);
+    expect(getProficiencyBonus(getCharacterLevel(character))).toBe(3);
+  });
+
+  it("finds the next available spell slot level without duplicating rows", () => {
+    const character = createCharacter("Spellcaster");
+    character.spellSlots = [
+      { level: 1, current: 0, maximum: 2 },
+      { level: 2, current: 0, maximum: 1 },
+      { level: 4, current: 0, maximum: 1 }
+    ];
+
+    expect(getNextAvailableSpellSlotLevel(character.spellSlots)).toBe(3);
+    character.spellSlots = Array.from({ length: 9 }, (_, index) => ({
+      level: index + 1,
+      current: 0,
+      maximum: 1
+    }));
+    expect(getNextAvailableSpellSlotLevel(character.spellSlots)).toBeNull();
   });
 
   it("combines full and half casters for 2024 spell slots", () => {

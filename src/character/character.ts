@@ -164,6 +164,16 @@ export function getMulticlassSpellSlots(character: CharacterSnapshot): number {
   return highestLevels[Math.min(combinedLevel, 20)];
 }
 
+export function getNextAvailableSpellSlotLevel(
+  spellSlots: readonly CharacterSnapshot["spellSlots"][number][]
+): number | null {
+  const occupiedLevels = new Set(spellSlots.map((slot) => slot.level));
+  for (let level = 1; level <= 9; level += 1) {
+    if (!occupiedLevels.has(level)) return level;
+  }
+  return null;
+}
+
 export function getHitDice(character: CharacterSnapshot): Record<string, number> {
   const hitDieByClass: Record<string, string> = {
     barbarian: "d12",
