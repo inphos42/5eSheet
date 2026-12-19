@@ -3,6 +3,8 @@ import {
   createCharacter,
   getAbilityModifier,
   getCharacterLevel,
+  getHitDice,
+  getMulticlassSpellSlots,
   getProficiencyBonus,
   takeRest,
   type AbilityName,
@@ -356,10 +358,42 @@ export default function App() {
               event.target.value = "";
             }}
           />
+          <input
+            ref={rulesInputRef}
+            hidden
+            type="file"
+            accept=".json,application/json"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void importRules(file);
+              event.target.value = "";
+            }}
+          />
         </div>
       </header>
 
       {error && <p className="error" role="alert">{error}</p>}
+
+      {rulesPackage && (
+        <section className="subpanel rules-browser">
+          <h2>Rules reference</h2>
+          <label>
+            Search {rulesPackage.edition} rules
+            <input
+              value={rulesQuery}
+              onChange={(event) => setRulesQuery(event.target.value)}
+              placeholder="Name or rule text"
+            />
+          </label>
+          {searchRules(rulesPackage, rulesQuery).slice(0, 20).map((record) => (
+            <article key={record.id}>
+              <strong>{record.name}</strong>
+              <span className="record-type">{record.type}</span>
+              {record.text && <p>{record.text}</p>}
+            </article>
+          ))}
+        </section>
+      )}
 
       {characters.length === 0 ? (
         <section className="empty">
@@ -448,6 +482,18 @@ export default function App() {
                     />
                   </div>
                 ))}
+                {selected.classLevels.length > 0 && (
+                  <p>
+                    Hit dice: {Object.entries(getHitDice(selected))
+                      .map(([die, count]) => `${count}${die}`)
+                      .join(", ")}
+                  </p>
+                )}
+                {getMulticlassSpellSlots(selected) > 0 && (
+                  <p>
+                    Multiclass spell slot level: {getMulticlassSpellSlots(selected)}
+                  </p>
+                )}
               </section>
               <fieldset className="abilities">
                 <legend>Ability scores</legend>

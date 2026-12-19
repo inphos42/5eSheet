@@ -94,6 +94,70 @@ export function getCharacterLevel(character: CharacterSnapshot): number {
     : character.level;
 }
 
+const FULL_CASTER_CLASSES = new Set([
+  "bard",
+  "cleric",
+  "druid",
+  "sorcerer",
+  "wizard"
+]);
+const HALF_CASTER_CLASSES = new Set([
+  "paladin",
+  "ranger"
+]);
+const THIRD_CASTER_CLASSES = new Set([
+  "artificer",
+  "fighter",
+  "rogue"
+]);
+
+export function getCombinedSpellcasterLevel(character: CharacterSnapshot): number {
+  return character.classLevels.reduce((total, classLevel) => {
+    const name = classLevel.name.toLowerCase();
+    if (FULL_CASTER_CLASSES.has(name)) return total + classLevel.level;
+    if (HALF_CASTER_CLASSES.has(name)) return total + Math.floor(classLevel.level / 2);
+    if (THIRD_CASTER_CLASSES.has(name) && name === "artificer") {
+      return total + Math.ceil(classLevel.level / 2);
+    }
+    if (THIRD_CASTER_CLASSES.has(name) && ["fighter", "rogue"].includes(name)) {
+      return total + Math.floor(classLevel.level / 3);
+    }
+    return total;
+  }, 0);
+}
+
+export function getMulticlassSpellSlots(character: CharacterSnapshot): number {
+  const combinedLevel = getCombinedSpellcasterLevel(character);
+  if (combinedLevel < 1) return 0;
+  const highestLevels = [
+    0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5,
+    6, 6, 7, 7, 8, 8, 9, 9, 9, 9
+  ];
+  return highestLevels[Math.min(combinedLevel, 20)];
+}
+
+export function getHitDice(character: CharacterSnapshot): Record<string, number> {
+  const hitDieByClass: Record<string, string> = {
+    barbarian: "d12",
+    bard: "d8",
+    cleric: "d8",
+    druid: "d8",
+    fighter: "d10",
+    monk: "d8",
+    paladin: "d10",
+    ranger: "d10",
+    rogue: "d8",
+    sorcerer: "d6",
+    warlock: "d8",
+    wizard: "d6"
+  };
+  return character.classLevels.reduce<Record<string, number>>((pool, classLevel) => {
+    const die = hitDieByClass[classLevel.name.toLowerCase()] ?? "d8";
+    pool[die] = (pool[die] ?? 0) + classLevel.level;
+    return pool;
+  }, {});
+}
+
 export type RestType = "short" | "long";
 
 export function takeRest(character: CharacterSnapshot, rest: RestType): CharacterSnapshot {

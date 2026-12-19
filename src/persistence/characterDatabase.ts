@@ -12,6 +12,7 @@ export class CharacterDatabase extends Dexie {
       characters: "id, name"
     });
     this.version(2).stores({
+      characters: "id, name",
       rules: "edition"
     });
     this.characters = this.table("characters");

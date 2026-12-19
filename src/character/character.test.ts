@@ -5,6 +5,9 @@ import {
   getAbilityModifier,
   getProficiencyBonus,
   getCharacterLevel,
+  getCombinedSpellcasterLevel,
+  getHitDice,
+  getMulticlassSpellSlots,
   takeRest
 } from "./character";
 
@@ -55,5 +58,26 @@ describe("character snapshot", () => {
     ];
 
     expect(getCharacterLevel(character)).toBe(5);
+  });
+
+  it("combines full and half casters for 2024 spell slots", () => {
+    const character = createCharacter("Spellcaster hero");
+    character.classLevels = [
+      { id: "wizard", name: "Wizard", level: 3 },
+      { id: "paladin", name: "Paladin", level: 2 }
+    ];
+
+    expect(getCombinedSpellcasterLevel(character)).toBe(4);
+    expect(getMulticlassSpellSlots(character)).toBe(2);
+  });
+
+  it("builds separate hit-die pools for multiclass characters", () => {
+    const character = createCharacter("Hit-die hero");
+    character.classLevels = [
+      { id: "fighter", name: "Fighter", level: 3 },
+      { id: "wizard", name: "Wizard", level: 2 }
+    ];
+
+    expect(getHitDice(character)).toEqual({ d10: 3, d6: 2 });
   });
 });

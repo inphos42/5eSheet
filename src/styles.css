@@ -65,6 +65,9 @@ input {
 .feature { display: grid; gap: 8px; }
 textarea { width: 100%; resize: vertical; border: 1px solid #4b5563; border-radius: 6px; padding: 8px; color: #f9fafb; background: #111827; }
 .edition { color: #9ca3af; }
+.rules-browser { margin-top: 16px; }
+.rules-browser article { border-top: 1px solid #4b5563; padding-top: 8px; }
+.record-type { margin-left: 8px; color: #9ca3af; }
 .empty {
   display: grid;
   place-items: center;
